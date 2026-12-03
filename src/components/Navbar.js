@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, X, ShieldCheck } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Menu, X, ShieldCheck, LogIn, LogOut, User } from "lucide-react";
 import Logo from "./Logo";
 
 const navLinks = [
@@ -15,7 +15,23 @@ const navLinks = [
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [user, setUser] = useState(null);
   const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data) => setUser(data.user || null))
+      .catch(() => setUser(null));
+  }, [pathname]);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setUser(null);
+    setIsMenuOpen(false);
+    router.refresh();
+  };
 
   const isActive = (href) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -57,7 +73,38 @@ export default function Navbar() {
             ))}
           </div>
 
-          <div className="hidden md:flex items-center">
+          <div className="hidden md:flex items-center gap-2.5">
+            {user ? (
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/login"
+                  className="flex items-center gap-2 bg-white/10 hover:bg-white/15 text-white text-sm font-semibold px-3.5 py-2 rounded-xl transition-colors"
+                >
+                  <User size={15} className="text-emerald-400" />
+                  <span>{user.fullName.split(" ")[0]}</span>
+                </Link>
+                <button
+                  onClick={handleLogout}
+                  title="Sign out"
+                  className="p-2 text-blue-200 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                >
+                  <LogOut size={17} />
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className={`flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl border transition-all ${
+                  isActive("/login")
+                    ? "bg-white/15 text-white border-white/30"
+                    : "text-blue-100 border-white/20 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <LogIn size={15} />
+                Sign In
+              </Link>
+            )}
+
             <Link
               href="/verify"
               className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-all duration-150 shadow-md hover:shadow-emerald-500/30 hover:-translate-y-0.5"
@@ -92,7 +139,25 @@ export default function Navbar() {
                 {link.label}
               </Link>
             ))}
-            <div className="pt-2 px-1 border-t border-white/15 mt-2">
+            <div className="pt-2 px-1 border-t border-white/15 mt-2 space-y-2">
+              {user ? (
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center justify-center gap-2 bg-white/10 text-white text-sm font-semibold px-4 py-2.5 rounded-xl"
+                >
+                  <LogOut size={16} />
+                  Sign Out ({user.fullName.split(" ")[0]})
+                </button>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center justify-center gap-2 border border-white/25 text-white text-sm font-semibold px-4 py-2.5 rounded-xl"
+                >
+                  <LogIn size={16} />
+                  Sign In / Sign Up
+                </Link>
+              )}
               <Link
                 href="/verify"
                 onClick={() => setIsMenuOpen(false)}
