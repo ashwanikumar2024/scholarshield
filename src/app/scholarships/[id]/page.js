@@ -25,29 +25,44 @@ export default function ScholarshipDetailPage() {
 
   const scholarship = scholarships.find((s) => s.id === params.id);
   const [isSaved, setIsSaved] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(null);
+  const [loginNotice, setLoginNotice] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem("savedScholarships");
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      setIsSaved(parsed.some((s) => s.id === params.id));
-    }
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data) => {
+        setIsLoggedIn(!!data.user);
+        if (data.user) {
+          return fetch("/api/saved")
+            .then((res) => res.json())
+            .then((savedData) => {
+              if (savedData.saved) {
+                setIsSaved(savedData.saved.some((s) => s.id === params.id));
+              }
+            });
+        }
+      })
+      .catch(() => setIsLoggedIn(false));
   }, [params.id]);
 
-  const handleSave = () => {
-    const stored = localStorage.getItem("savedScholarships");
-    const current = stored ? JSON.parse(stored) : [];
-
-    let updated;
-    if (isSaved) {
-      updated = current.filter((s) => s.id !== scholarship.id);
-      setIsSaved(false);
-    } else {
-      updated = [...current, scholarship];
-      setIsSaved(true);
+  const handleSave = async () => {
+    if (!isLoggedIn) {
+      setLoginNotice(true);
+      return;
     }
 
-    localStorage.setItem("savedScholarships", JSON.stringify(updated));
+    if (isSaved) {
+      await fetch(`/api/saved?id=${encodeURIComponent(scholarship.id)}`, { method: "DELETE" });
+      setIsSaved(false);
+    } else {
+      await fetch("/api/saved", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scholarship }),
+      });
+      setIsSaved(true);
+    }
   };
 
   if (!scholarship) {
@@ -94,6 +109,20 @@ export default function ScholarshipDetailPage() {
           Back to Scholarships
         </button>
       </div>
+
+      {loginNotice && (
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 text-center flex flex-col sm:flex-row items-center justify-center gap-3">
+          <p className="text-blue-700 text-sm">
+            🔒 Please sign in to save scholarships to your account.
+          </p>
+          <Link
+            href="/login"
+            className="bg-[#172554] text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-blue-900 transition-colors"
+          >
+            Sign In
+          </Link>
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 md:p-8 mb-6">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">

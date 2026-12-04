@@ -7,33 +7,54 @@ import SearchBar from "@/components/SearchBar";
 import CategoryFilter from "@/components/CategoryFilter";
 import SectionHeading from "@/components/SectionHeading";
 import { BookOpen, SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
 
 export default function ScholarshipsPage() {
   const [searchText, setSearchText] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [sortBy, setSortBy] = useState("default");
   const [savedIds, setSavedIds] = useState([]);
+  const [isLoggedIn, setIsLoggedIn] = useState(null); // null = unknown yet
+  const [loginNotice, setLoginNotice] = useState(false);
 
-  // Sync saved scholarship IDs from localStorage on initial mount
+  // Load the current user's saved scholarships from their account
   useEffect(() => {
-    const stored = localStorage.getItem("savedScholarships");
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      setSavedIds(parsed.map((s) => s.id));
-    }
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data) => {
+        setIsLoggedIn(!!data.user);
+        if (data.user) {
+          return fetch("/api/saved")
+            .then((res) => res.json())
+            .then((savedData) => {
+              if (savedData.saved) {
+                setSavedIds(savedData.saved.map((s) => s.id));
+              }
+            });
+        }
+      })
+      .catch(() => setIsLoggedIn(false));
   }, []);
 
-  const handleSave = (scholarship) => {
-    const stored = localStorage.getItem("savedScholarships");
-    const current = stored ? JSON.parse(stored) : [];
-    const isAlreadySaved = current.some((s) => s.id === scholarship.id);
+  const handleSave = async (scholarship) => {
+    if (!isLoggedIn) {
+      setLoginNotice(true);
+      return;
+    }
 
-    const updated = isAlreadySaved
-      ? current.filter((s) => s.id !== scholarship.id)
-      : [...current, scholarship];
+    const isAlreadySaved = savedIds.includes(scholarship.id);
 
-    localStorage.setItem("savedScholarships", JSON.stringify(updated));
-    setSavedIds(updated.map((s) => s.id));
+    if (isAlreadySaved) {
+      await fetch(`/api/saved?id=${encodeURIComponent(scholarship.id)}`, { method: "DELETE" });
+      setSavedIds((prev) => prev.filter((id) => id !== scholarship.id));
+    } else {
+      await fetch("/api/saved", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scholarship }),
+      });
+      setSavedIds((prev) => [...prev, scholarship.id]);
+    }
   };
 
   // Filter by category, then search query, then sort
@@ -72,6 +93,20 @@ export default function ScholarshipsPage() {
           They are not real listings.
         </p>
       </div>
+
+      {loginNotice && (
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 text-center flex flex-col sm:flex-row items-center justify-center gap-3">
+          <p className="text-blue-700 text-sm">
+            🔒 Please sign in to save scholarships to your account.
+          </p>
+          <Link
+            href="/login"
+            className="bg-[#172554] text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-blue-900 transition-colors"
+          >
+            Sign In
+          </Link>
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 mb-8 space-y-4">
         <SearchBar

@@ -41,6 +41,15 @@ export async function ensureAuthTables() {
       user_agent TEXT,
       logged_in_at TIMESTAMPTZ DEFAULT NOW()
     );
+
+    CREATE TABLE IF NOT EXISTS saved_scholarships (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      scholarship_id VARCHAR(50) NOT NULL,
+      scholarship_data JSONB NOT NULL,
+      saved_at TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE (user_id, scholarship_id)
+    );
   `);
 
   globalForPg.__dbInitialized = true;
